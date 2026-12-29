@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/ssm"
 	"github.com/mackee/envsecrets"
@@ -84,6 +85,8 @@ func (r *resolver) Resolve(ctx context.Context) error {
 		ctx,
 		&ssm.GetParametersInput{
 			Names: names,
+			// Without this, a SecureString is returned as ciphertext.
+			WithDecryption: aws.Bool(true),
 		},
 	)
 	if err != nil {

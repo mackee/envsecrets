@@ -92,11 +92,13 @@ func (r *resolver) Resolve(ctx context.Context) error {
 			slog.ErrorContext(ctx, "unsupported scheme", slog.String("scheme", u.Scheme), slog.String("args", name))
 			continue
 		}
+		// The path of s3://bucket/key starts with a slash that is not in the key.
+		key := strings.TrimPrefix(u.Path, "/")
 		resp, err := client.GetObject(
 			ctx,
 			&s3.GetObjectInput{
 				Bucket: &u.Host,
-				Key:    &u.Path,
+				Key:    &key,
 			},
 		)
 		if err != nil {

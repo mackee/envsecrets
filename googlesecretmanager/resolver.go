@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	targetType = "aws_s3"
+	targetType = "google_secretmanager"
 )
 
 type resolver struct {
@@ -91,7 +91,7 @@ func (r *resolver) Resolve(ctx context.Context) error {
 			return fmt.Errorf("failed to get object %s: %w", name, err)
 		}
 		slog.DebugContext(ctx, "secret key", slog.String("key", name))
-		svs[name] = resp.Payload.String()
+		svs[name] = string(resp.Payload.GetData())
 		var decoded map[string]string
 		if err := json.Unmarshal(resp.Payload.Data, &decoded); err == nil {
 			for k, v := range decoded {
