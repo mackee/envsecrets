@@ -1,0 +1,65 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions: {}
+
+jobs:
+  # Runs separately so that test code never shares a job with the release token.
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version: '1.26'
+          check-latest: true
+      - run: go vet ./...
+      - run: go test ./...
+
+  release:
+    name: Release
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          # The latest patch release, not go.mod's minimum, so that the binaries
+          # get the standard library's security fixes.
+          go-version: '1.26'
+          check-latest: true
+          cache: false
+      # goreleaser runs syft to generate the SBOMs.
+      - uses: anchore/sbom-action/download-syft@v0.24.4
+      - uses: goreleaser/goreleaser-action@v7.3.0
+        with:
+          version: "~> v2"
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Otherwise GoReleaser may pick a release candidate tag on the same commit.
+          GORELEASER_CURRENT_TAG: ${{ github.ref_name }}
+      - name: Find the checksums file
+        run: cp artifacts/envsecrets_*_checksums.txt "$RUNNER_TEMP/checksums.txt"
+      # Covers the archives and their SBOMs. Verify with:
+      #   gh attestation verify <file> --repo mackee/envsecrets
+      - uses: actions/attest@v4.2.2
+        with:
+          subject-checksums: ${{ runner.temp }}/checksums.txt
